@@ -41,6 +41,7 @@ public class TransferService {
     private final LedgerEntryRepository ledgerEntryRepository;
     private final FraudFlagRepository fraudFlagRepository;
     private final FraudDetectionService fraudDetectionService;
+    private final TransferFailureRecorder transferFailureRecorder;
 
     @Transactional
     public TransferResponse createTransfer(String senderEmail,
@@ -53,16 +54,8 @@ public class TransferService {
         if (StringUtils.hasText(idempotencyKey)) {
             Optional<Transfer> existing = transferRepository
                     .findBySenderWalletIdAndIdempotencyKey(senderWalletRef.getId(), idempotencyKey);
-
             if (existing.isPresent()) {
-                Transfer t = existing.get();
-                if (t.getAmount().compareTo(request.getAmount()) == 0) {
-                    log.info("Idempotency hit for key {}: returning existing transfer {}", idempotencyKey, t.getReference());
-                    return mapToTransferResponse(t);
-                }
-                throw new IdempotencyConflictException(
-                        "Idempotency key '" + idempotencyKey + "' was already used for a transfer of "
-                        + t.getAmount() + " " + t.getCurrency() + ". Cannot reuse with a different amount.");
+                return replayOrReject(existing.get(), request, idempotencyKey);
             }
         }
 
@@ -89,11 +82,28 @@ public class TransferService {
         Wallet senderWallet    = senderWalletRef.getId().equals(lowId) ? lowWallet : highWallet;
         Wallet recipientWallet = senderWalletRef.getId().equals(lowId) ? highWallet : lowWallet;
 
+        // Recheck after locking: concurrent requests with the same sender/key serialize
+        // on the sender wallet, so the second request sees the first committed receipt.
+        if (StringUtils.hasText(idempotencyKey)) {
+            Optional<Transfer> existing = transferRepository
+                    .findBySenderWalletIdAndIdempotencyKey(senderWallet.getId(), idempotencyKey);
+            if (existing.isPresent()) {
+                return replayOrReject(existing.get(), request, idempotencyKey);
+            }
+        }
+
         if (senderWallet.getStatus() != Wallet.WalletStatus.ACTIVE) {
             throw new TransferValidationException("Sender wallet is not active.");
         }
+        if (recipientWallet.getStatus() != Wallet.WalletStatus.ACTIVE) {
+            throw new TransferValidationException("Recipient wallet is not active.");
+        }
+        if (!senderWallet.getCurrency().equals(recipientWallet.getCurrency())) {
+            throw new TransferValidationException("Transfers between different currencies are not supported.");
+        }
 
         if (senderWallet.getBalance().compareTo(request.getAmount()) < 0) {
+            transferFailureRecorder.recordInsufficientFunds(senderWallet, recipientWallet, request);
             throw new InsufficientFundsException(
                     "Insufficient funds. Available: " + senderWallet.getBalance()
                     + ", Requested: " + request.getAmount());
@@ -171,6 +181,22 @@ public class TransferService {
                 senderWallet.getId(), recipientWallet.getId());
 
         return mapToTransferResponse(transfer);
+    }
+
+    private TransferResponse replayOrReject(Transfer existing, TransferRequest request, String idempotencyKey) {
+        String requestedRecipient = request.getRecipientEmail().trim().toLowerCase();
+        String existingRecipient = existing.getRecipientWallet().getUser().getEmail().toLowerCase();
+        boolean sameRequest = existing.getAmount().compareTo(request.getAmount()) == 0
+                && existingRecipient.equals(requestedRecipient)
+                && java.util.Objects.equals(existing.getDescription(), request.getDescription());
+        if (!sameRequest) {
+            throw new IdempotencyConflictException(
+                    "Idempotency key '" + idempotencyKey
+                            + "' was already used with different transfer parameters.");
+        }
+        log.info("Idempotency hit for key {}: returning existing transfer {}",
+                idempotencyKey, existing.getReference());
+        return mapToTransferResponse(existing);
     }
 
     @Transactional(readOnly = true)

@@ -2,13 +2,13 @@
 
 > **A portfolio-grade fintech wallet management platform and double-entry payment ledger engine built with Java 17 / Spring Boot 3, PostgreSQL, Flyway, React, and TypeScript.**
 
-[![Java 17](https://img.shields.io/badge/Java-17%20%2F%2021-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Tests](https://img.shields.io/badge/Tests-17%20Passed-218568)](f:/Aastha/Ledgerpay/backend)
+[![Tests](https://img.shields.io/badge/Tests-23%20Passed-218568)](backend)
 
 ---
 
@@ -16,15 +16,15 @@
 
 **LedgerPay** is an enterprise-grade payment and wallet management platform inspired by the core settlement infrastructure of global card networks and financial institutions (such as Visa Direct and Stripe Ledger).
 
-Traditional fintech tutorials and amateur projects update wallet balances with arbitrary SQL updates (`UPDATE wallets SET balance = balance - 100`). In real-world payment infrastructure, balance updates are **cached aggregates derived from an immutable double-entry ledger**. Every fund movement must be atomic, idempotent, auditable, and mathematically balanced across debit and credit entries.
+Wallet balances are maintained alongside an append-only double-entry transfer ledger. Every inter-wallet movement is atomic, idempotent, auditable, and posts equal debit and credit entries. Demo opening balances represent external demo funding; customer registration creates a zero-balance wallet.
 
 ### Key Capabilities
 
 - **Atomic Inter-Wallet Settlements**: Transfers execute inside an isolated `@Transactional` database boundary with pessimistic row locking.
-- **Strict Double-Entry Bookkeeping**: Every completed transfer generates exactly one `DEBIT` entry and one `CREDIT` entry. An assertion verifies $\sum \text{Debits} \equiv \sum \text{Credits}$ before committing.
+- **Strict Double-Entry Bookkeeping**: Every posted transfer generates one `DEBIT` entry and one `CREDIT` entry. The service verifies both entry amounts match before committing.
 - **Deterministic Concurrency & Deadlock Prevention**: Row locks are acquired in ascending ID order (`min(id), max(id)`), completely eliminating database deadlock cycles between bidirectional concurrent transfers.
 - **Database-Level Idempotency**: Client-supplied `Idempotency-Key` headers are uniquely constrained at the database layer per sender wallet, ensuring repeated calls return identical results without double-spending.
-- **Rule-Based Fraud Detection**: Real-time evaluation of velocity spikes (>5 transfers/min), large value transfers (>$10,000 threshold), and repeated failures.
+- **Rule-Based Fraud Detection**: Evaluates transfer velocity (>5/minute), large transfers (>₹10,000), and repeated insufficient-funds attempts.
 - **Sliding-Window Rate Limiting**: In-memory rate limiting (60 req/min) returning HTTP 429 upon quota exhaustion.
 - **Enterprise Design Direction**: A restrained corporate aesthetic using a disciplined palette (Navy `#172B4D`, Slate `#344563`, Cool Gray `#F4F6F8`, Muted Green `#218568`, Amber `#B7791F`, Crimson `#C2414B`), compact high-density data tables, and zero decorative fluff.
 
@@ -43,7 +43,7 @@ flowchart TD
     TransferSvc["TransferService<br/>(@Transactional Core Engine)"]
     FraudSvc["FraudDetectionService<br/>(Velocity & Threshold Rules)"]
     PessimisticLock["Pessimistic Row Lock<br/>(SELECT ... FOR UPDATE in Ascending ID)"]
-    Postgres[("PostgreSQL 16 Database<br/>(Flyway Migrations V1-V4)")]
+    Postgres[("PostgreSQL 16 Database<br/>(Flyway Migrations V1-V6)")]
 
     Client -->|Bearer JWT + Idempotency-Key| API
     API --> AuthFilter
@@ -66,8 +66,8 @@ sequenceDiagram
     participant DB as PostgreSQL 16
     actor Bob as Recipient (Bob)
 
-    Alice->>API: POST /api/transfers [Idempotency-Key: UUID, Amount: $200.00]
-    API->>Svc: createTransfer("alice@ledgerpay.demo", req, key)
+    Alice->>API: POST /api/transfers [Idempotency-Key: UUID, Amount: ₹200.00]
+    API->>Svc: createTransfer("aarav@ledgerpay.in", req, key)
     Svc->>DB: Check existing (sender_wallet_id, idempotency_key)
     alt Idempotency Hit (Same Key & Same Amount)
         DB-->>Svc: Found existing Transfer record
@@ -78,16 +78,16 @@ sequenceDiagram
         API-->>Alice: 409 Conflict Error
     else New Transfer Request
         Svc->>Fraud: checkAll(senderWalletId, amount)
-        Fraud-->>Svc: FraudCheckResults (Flags if >5 tx/min or >$10k)
+        Fraud-->>Svc: FraudCheckResults (Flags if >5 tx/min or >₹10k)
         Note over Svc,DB: Acquire locks in Ascending ID Order to avoid deadlocks
         Svc->>DB: SELECT * FROM wallets WHERE id = min(1, 2) FOR UPDATE
         Svc->>DB: SELECT * FROM wallets WHERE id = max(1, 2) FOR UPDATE
-        Svc->>Svc: Verify balance >= requested amount ($1000.00 >= $200.00)
-        Svc->>DB: Deduct $200.00 from Alice (Balance: $800.00)
-        Svc->>DB: Add $200.00 to Bob (Balance: $700.00)
-        Svc->>DB: INSERT INTO ledger_entries (wallet_id=1, DEBIT, $200.00)
-        Svc->>DB: INSERT INTO ledger_entries (wallet_id=2, CREDIT, $200.00)
-        Svc->>Svc: Assert: debitAmount == creditAmount
+        Svc->>Svc: Verify balance >= requested amount (₹67,800.00 >= ₹200.00)
+        Svc->>DB: Deduct ₹200.00 from Aarav (Balance: ₹67,600.00)
+        Svc->>DB: Add ₹200.00 to Priya (Balance: ₹48,900.00)
+        Svc->>DB: INSERT INTO ledger_entries (wallet_id=1, DEBIT, ₹200.00)
+        Svc->>DB: INSERT INTO ledger_entries (wallet_id=2, CREDIT, ₹200.00)
+        Svc->>Svc: Verify: debitAmount == creditAmount
         Svc->>DB: INSERT INTO transfers (status='COMPLETED' or 'FLAGGED')
         DB-->>Svc: Commit Transaction
         Svc-->>API: TransferResponse (UUID Ref, Balances, Entries)
@@ -107,8 +107,8 @@ LedgerPay strictly enforces **Double-Entry Bookkeeping**:
 1. Every economic transaction involves two or more accounts.
 2. For every transfer, the total amount debited must equal the total amount credited:
    $$\sum \text{Debits} = \sum \text{Credits}$$
-3. The table `ledger_entries` is **immutable**: rows are append-only. No `UPDATE` or `DELETE` statements are ever executed against the ledger.
-4. An explicit code assertion in [`TransferService.java`](f:/Aastha/Ledgerpay/backend/src/main/java/com/ledgerpay/service/TransferService.java#L190-L196) verifies that the debit amount equals the credit amount before allowing the transaction to commit.
+3. The table `ledger_entries` is **append-only** for application transfer paths. Transfer rows and wallet aggregates may change; ledger entries are only inserted.
+4. [`TransferService.java`](F:/Aastha/Ledgerpay/backend/src/main/java/com/ledgerpay/service/TransferService.java) creates equal debit and credit values and verifies their equality before commit.
 
 ### 3.2. Concurrency Control & Deadlock Prevention
 
@@ -160,7 +160,9 @@ backend/src/main/resources/db/migration/
 ├── V1__create_users_wallets.sql     # Users and Wallets with CHECK constraints
 ├── V2__create_transfers_ledger.sql  # Transfers, Idempotency Index, Ledger Entries
 ├── V3__create_fraud_flags.sql       # Fraud Flag records
-└── V4__seed_demo_data.sql           # 5 Demo accounts & 15 balanced transfers
+├── V4__seed_demo_data.sql           # 5 demo accounts & 15 balanced transfers
+├── V5__reconcile_demo_wallet_balances.sql # Applies seed history to wallet balances
+└── V6__fix_demo_password_hashes.sql # Ensures the documented demo password works
 ```
 
 ### Relational Schema Diagram
@@ -249,7 +251,7 @@ Idempotency-Key: 9f12d5e2-45e6-42d4-a82f-2c7c5d31cb01
 Content-Type: application/json
 
 {
-  "recipientEmail": "bob@ledgerpay.demo",
+  "recipientEmail": "priya@ledgerpay.in",
   "amount": 250.00,
   "description": "Consulting retainer payment"
 }
@@ -261,10 +263,10 @@ Content-Type: application/json
 {
   "id": 16,
   "reference": "6f2e82f1-2856-4c48-b4b1-8408f65eb56e",
-  "senderEmail": "alice@ledgerpay.demo",
-  "recipientEmail": "bob@ledgerpay.demo",
+  "senderEmail": "aarav@ledgerpay.in",
+  "recipientEmail": "priya@ledgerpay.in",
   "amount": 250.0000,
-  "currency": "USD",
+  "currency": "INR",
   "description": "Consulting retainer payment",
   "status": "COMPLETED",
   "fraudFlags": [],
@@ -272,19 +274,19 @@ Content-Type: application/json
     {
       "id": 31,
       "transferReference": "6f2e82f1-2856-4c48-b4b1-8408f65eb56e",
-      "walletOwnerName": "Alice Chen",
+      "walletOwnerName": "Aarav Sharma",
       "entryType": "DEBIT",
       "amount": 250.0000,
-      "currency": "USD",
+      "currency": "INR",
       "createdAt": "2026-10-24T10:48:40.118+05:30"
     },
     {
       "id": 32,
       "transferReference": "6f2e82f1-2856-4c48-b4b1-8408f65eb56e",
-      "walletOwnerName": "Bob Martinez",
+      "walletOwnerName": "Priya Patel",
       "entryType": "CREDIT",
       "amount": 250.0000,
-      "currency": "USD",
+      "currency": "INR",
       "createdAt": "2026-10-24T10:48:40.118+05:30"
     }
   ],
@@ -298,37 +300,28 @@ Content-Type: application/json
 
 The database migration seeds 5 demo accounts with pre-calculated, balanced transfer histories. The default password for all demo accounts is **`demo1234`**.
 
-| Name | Email | Initial Balance | Role |
-|---|---|---|---|
-| **Alice Chen** | `alice@ledgerpay.demo` | \$12,500.00 | Primary Demo Account |
-| **Bob Martinez** | `bob@ledgerpay.demo` | \$3,200.00 | Counterparty Account |
-| **Carol Singh** | `carol@ledgerpay.demo` | \$8,750.00 | Enterprise Merchant |
-| **David Kim** | `david@ledgerpay.demo` | \$500.00 | Low-Balance Account (Overdraft testing) |
-| **Eve Thompson** | `eve@ledgerpay.demo` | \$15,000.00 | High-Volume Account |
+| Demo Account | Email | Opening Balance | Seeded Current Balance |
+|---|---|---:|---:|
+| **Aarav Sharma** | `aarav@ledgerpay.in` | ₹75,000.00 | ₹67,800.00 |
+| **Priya Patel** | `priya@ledgerpay.in` | ₹45,000.00 | ₹48,700.00 |
+| **Rohan Verma** | `rohan@ledgerpay.in` | ₹60,000.00 | ₹66,700.00 |
+| **Neha Gupta** | `neha@ledgerpay.in` | ₹15,000.00 | ₹17,800.00 |
+| **Vikram Malhotra** | `vikram@ledgerpay.in` | ₹120,000.00 | ₹114,000.00 |
+
+Seeded wallet balances reconcile to the seeded ledger history: opening balance + credits − debits.
 
 ---
 
 ## 7. Automated Testing Suite
 
-The backend includes a comprehensive automated test suite verifying financial edge cases, idempotency guarantees, concurrency edge cases, and fraud detection.
+The backend includes controller, service, and repository tests for authentication, transfer accounting, idempotency, fraud rules, and transaction filtering.
 
-### Test Execution Summary (17 Tests Passed)
+Latest local run: **23 tests passed, 0 failed** (`mvn test`, Java 21, 2026-11-04).
 
-```text
-[INFO] -------------------------------------------------------
-[INFO]  T E S T S
-[INFO] -------------------------------------------------------
-[INFO] Running com.ledgerpay.controller.AuthControllerTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 (AuthControllerTest)
-[INFO] Running com.ledgerpay.service.FraudDetectionServiceTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0 (FraudDetectionServiceTest)
-[INFO] Running com.ledgerpay.service.TransferServiceTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 (TransferServiceTest)
-[INFO] 
-[INFO] Results:
-[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
-[INFO] BUILD SUCCESS
-```
+The repository includes unit and controller tests for authentication, fraud rules,
+and transfer settlement. Run the command below to obtain a fresh result for the
+current checkout; performance measurements are tracked separately and are not
+claimed as test results.
 
 ### Critical Scenarios Verified
 
@@ -338,10 +331,12 @@ The backend includes a comprehensive automated test suite verifying financial ed
 - [x] **`nonExistentRecipient_throwsResourceNotFoundException`**: Verifies handling of invalid counterparty accounts.
 - [x] **`negativeAmount_throwsValidationException`**: Rejects negative or zero amount transfers.
 - [x] **`duplicateIdempotencyKey_returnsSameResult`**: Ensures re-submitting an identical transfer returns the original result without moving money a second time.
-- [x] **`differentRequestSameKey_throwsIdempotencyConflictException`**: Rejects reuse of an idempotency key with conflicting transfer parameters.
+- [x] **`differentRequestSameKey_throwsIdempotencyConflictException`**: Rejects reuse of an idempotency key with a different amount. The service also checks recipient and description on replays.
+- [x] Repeated insufficient-funds attempts are retained as failed transfer audit records without ledger postings.
+- [x] Counterparty search and direction/status filters run before pagination.
 - [x] **`fraudRuleTriggered_setsTransferFlaggedStatus`**: Flags transfers exceeding velocity or threshold limits while preserving ledger records.
 - [x] **`rateLimit_triggers_afterFiveTransfersInOneMinute`**: Verifies velocity fraud checks.
-- [x] **`largeTransfer_triggers_aboveThreshold`**: Flags transfers greater than \$10,000.
+- [x] **`largeTransfer_triggers_aboveThreshold`**: Flags transfers greater than ₹10,000.
 
 To execute tests locally:
 ```bash
@@ -383,12 +378,12 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-Default credentials:
+Development settings (the backend loads the root `.env` when started from `backend/`):
 ```properties
 DB_URL=jdbc:postgresql://localhost:5432/ledgerpay
 DB_USERNAME=ledgerpay
 DB_PASSWORD=ledgerpay_secret
-JWT_SECRET=your-256-bit-secret-key-for-ledgerpay-dev-only-change-in-prod
+JWT_SECRET=change-me-to-a-secure-random-256-bit-secret-for-production
 ```
 
 ---
@@ -400,7 +395,8 @@ cd f:\Aastha\Ledgerpay\backend
 mvn spring-boot:run
 ```
 
-*Flyway will automatically apply migrations `V1` through `V4`, initializing all tables and demo accounts.*
+*Flyway will automatically apply migrations `V1` through `V6`, initializing all tables and balanced demo accounts.*
+Newly registered wallets start at ₹0.00. Demo opening balances are fixture funding and are not deposits from an external payment rail.
 
 Backend health check:
 ```powershell
@@ -418,13 +414,13 @@ cd f:\Aastha\Ledgerpay\frontend
 npm run dev
 ```
 
-Navigate to `http://localhost:5173` in your browser. Click **"Alice Chen"** on the sign-in screen to instantly log into the demo sandbox!
+Navigate to `http://localhost:5173` in your browser. Click **"Aarav Sharma"** on the sign-in screen to log into the demo sandbox.
 
 ---
 
 ## 9. Known Limitations & Production Roadmap
 
 1. **Distributed Locks**: In a horizontally autoscaled microservices architecture spanning multiple database clusters or regions, row-level database locking can be augmented with a distributed locking protocol (e.g. Redlock or Two-Phase Commit).
-2. **Multi-Currency FX Ledger**: The current implementation standardizes on USD. A production multi-currency system requires an FX exchange-rate service with unrealized gain/loss ledger balancing accounts.
+2. **Multi-Currency FX Ledger**: The current implementation uses INR only and rejects cross-currency transfers. A multi-currency system needs currency-specific balancing accounts and an FX exchange-rate service.
 3. **Outbox Pattern & Event Streaming**: For asynchronous notification downstream (e.g., fraud analyst webhooks or mobile push notifications), a Transactional Outbox table publishing events to Kafka would decouple write paths from asynchronous event consumers.
 4. **Hardware Security Modules (HSM)**: In payment card production environments (PCI-DSS compliance), symmetric keys and token signatures are protected by FIPS 140-2 Level 3 HSM appliances.

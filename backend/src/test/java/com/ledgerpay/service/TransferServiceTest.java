@@ -50,6 +50,9 @@ class TransferServiceTest {
     @Mock
     private FraudDetectionService fraudDetectionService;
 
+    @Mock
+    private TransferFailureRecorder transferFailureRecorder;
+
     @InjectMocks
     private TransferService transferService;
 
@@ -157,6 +160,7 @@ class TransferServiceTest {
         assertEquals(new BigDecimal("1000.0000"), senderWallet.getBalance());
         assertEquals(new BigDecimal("500.0000"), recipientWallet.getBalance());
         verify(ledgerEntryRepository, never()).save(any());
+        verify(transferFailureRecorder).recordInsufficientFunds(senderWallet, recipientWallet, request);
     }
 
     @Test
@@ -244,6 +248,7 @@ class TransferServiceTest {
         Transfer existingTransfer = Transfer.builder()
                 .id(42L)
                 .senderWallet(senderWallet)
+                .recipientWallet(recipientWallet)
                 .amount(new BigDecimal("100.0000"))
                 .currency("USD")
                 .idempotencyKey(key)
@@ -255,6 +260,63 @@ class TransferServiceTest {
 
         assertThrows(IdempotencyConflictException.class, () ->
                 transferService.createTransfer("aarav@ledgerpay.in", request, key));
+    }
+
+    @Test
+    @DisplayName("Same idempotency key with a different recipient is rejected")
+    void sameIdempotencyKey_differentRecipient_throwsConflict() {
+        String key = "idem-key-recipient-conflict";
+        TransferRequest request = new TransferRequest();
+        request.setRecipientEmail("rohan@ledgerpay.in");
+        request.setAmount(new BigDecimal("100.0000"));
+
+        Transfer existingTransfer = Transfer.builder()
+                .id(43L)
+                .reference("ref-43")
+                .senderWallet(senderWallet)
+                .recipientWallet(recipientWallet)
+                .amount(new BigDecimal("100.0000"))
+                .description(null)
+                .idempotencyKey(key)
+                .ledgerEntries(new ArrayList<>())
+                .fraudFlags(new ArrayList<>())
+                .build();
+        when(walletRepository.findByUserEmail("aarav@ledgerpay.in")).thenReturn(Optional.of(senderWallet));
+        when(transferRepository.findBySenderWalletIdAndIdempotencyKey(1L, key))
+                .thenReturn(Optional.of(existingTransfer));
+
+        assertThrows(IdempotencyConflictException.class, () ->
+                transferService.createTransfer("aarav@ledgerpay.in", request, key));
+        verify(walletRepository, never()).findByIdWithLock(any());
+    }
+
+    @Test
+    @DisplayName("Same idempotency key with a different description is rejected")
+    void sameIdempotencyKey_differentDescription_throwsConflict() {
+        String key = "idem-key-description-conflict";
+        TransferRequest request = new TransferRequest();
+        request.setRecipientEmail("priya@ledgerpay.in");
+        request.setAmount(new BigDecimal("100.0000"));
+        request.setDescription("Changed memo");
+
+        Transfer existingTransfer = Transfer.builder()
+                .id(44L)
+                .reference("ref-44")
+                .senderWallet(senderWallet)
+                .recipientWallet(recipientWallet)
+                .amount(new BigDecimal("100.0000"))
+                .description("Original memo")
+                .idempotencyKey(key)
+                .ledgerEntries(new ArrayList<>())
+                .fraudFlags(new ArrayList<>())
+                .build();
+        when(walletRepository.findByUserEmail("aarav@ledgerpay.in")).thenReturn(Optional.of(senderWallet));
+        when(transferRepository.findBySenderWalletIdAndIdempotencyKey(1L, key))
+                .thenReturn(Optional.of(existingTransfer));
+
+        assertThrows(IdempotencyConflictException.class, () ->
+                transferService.createTransfer("aarav@ledgerpay.in", request, key));
+        verify(walletRepository, never()).findByIdWithLock(any());
     }
 
     @Test

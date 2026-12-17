@@ -1,16 +1,16 @@
 -- Demo users: password is "demo1234" hashed with BCrypt
--- BCrypt hash: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh5q
+-- BCrypt hash for "demo1234" (verified by DemoSeedPasswordTest).
 
 INSERT INTO users (id, name, email, password_hash, created_at) VALUES
-(1, 'Aarav Sharma',     'aarav@ledgerpay.in',   '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh5q', NOW() - INTERVAL '60 days'),
-(2, 'Priya Patel',      'priya@ledgerpay.in',   '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh5q', NOW() - INTERVAL '58 days'),
-(3, 'Rohan Verma',      'rohan@ledgerpay.in',   '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh5q', NOW() - INTERVAL '55 days'),
-(4, 'Neha Gupta',       'neha@ledgerpay.in',    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh5q', NOW() - INTERVAL '50 days'),
-(5, 'Vikram Malhotra',  'vikram@ledgerpay.in',  '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh5q', NOW() - INTERVAL '45 days');
+(1, 'Aarav Sharma',     'aarav@ledgerpay.in',   '$2a$10$m2pf69KqDBjbAFK4Ihf9c.Lwj0hBn6NcTXOfVczVTHEMY/q1.gNGW', NOW() - INTERVAL '60 days'),
+(2, 'Priya Patel',      'priya@ledgerpay.in',   '$2a$10$m2pf69KqDBjbAFK4Ihf9c.Lwj0hBn6NcTXOfVczVTHEMY/q1.gNGW', NOW() - INTERVAL '58 days'),
+(3, 'Rohan Verma',      'rohan@ledgerpay.in',   '$2a$10$m2pf69KqDBjbAFK4Ihf9c.Lwj0hBn6NcTXOfVczVTHEMY/q1.gNGW', NOW() - INTERVAL '55 days'),
+(4, 'Neha Gupta',       'neha@ledgerpay.in',    '$2a$10$m2pf69KqDBjbAFK4Ihf9c.Lwj0hBn6NcTXOfVczVTHEMY/q1.gNGW', NOW() - INTERVAL '50 days'),
+(5, 'Vikram Malhotra',  'vikram@ledgerpay.in',  '$2a$10$m2pf69KqDBjbAFK4Ihf9c.Lwj0hBn6NcTXOfVczVTHEMY/q1.gNGW', NOW() - INTERVAL '45 days');
 
 SELECT setval('users_id_seq', 5);
 
--- Wallets: Balances in Indian Rupees (INR)
+-- Wallets: opening balances in Indian Rupees (INR); V5 applies the seeded history.
 INSERT INTO wallets (id, user_id, currency, balance, status, created_at) VALUES
 (1, 1, 'INR', 75000.0000,  'ACTIVE', NOW() - INTERVAL '60 days'),
 (2, 2, 'INR', 45000.0000,  'ACTIVE', NOW() - INTERVAL '58 days'),

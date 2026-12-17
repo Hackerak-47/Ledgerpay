@@ -1,6 +1,5 @@
 import React from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { Shield } from 'lucide-react';
 
 interface TopNavProps {
   title?: string;

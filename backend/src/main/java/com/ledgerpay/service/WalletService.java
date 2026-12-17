@@ -44,34 +44,20 @@ public class WalletService {
         Pageable pageable = PageRequest.of(page, size);
         TransferStatus status = parseStatus(statusStr);
 
-        Page<Transfer> transferPage;
-        if (StringUtils.hasText(search) || status != null) {
-            transferPage = transferRepository.findByWalletIdWithFilters(
-                    wallet.getId(), search, status, pageable);
-        } else {
-            transferPage = transferRepository.findAllByWalletId(wallet.getId(), pageable);
+        String normalizedDirection = StringUtils.hasText(direction)
+                ? direction.trim().toUpperCase()
+                : null;
+        if (normalizedDirection != null
+                && !"INCOMING".equals(normalizedDirection)
+                && !"OUTGOING".equals(normalizedDirection)) {
+            normalizedDirection = null;
         }
-
+        final String directionFilter = normalizedDirection;
+        Page<Transfer> transferPage = transferRepository.findWalletTransactions(
+                wallet.getId(), StringUtils.hasText(search) ? search.trim() : null,
+                status, directionFilter, pageable);
         Page<TransactionResponse> responsePage = transferPage.map(t ->
-                mapToTransactionResponse(t, wallet.getId(), direction));
-
-        if (StringUtils.hasText(direction)) {
-            String dir = direction.toUpperCase();
-            if ("INCOMING".equals(dir) || "OUTGOING".equals(dir)) {
-                java.util.List<TransactionResponse> filtered = responsePage.getContent().stream()
-                        .filter(tr -> tr.getDirection().equals(dir))
-                        .toList();
-                return PagedResponse.<TransactionResponse>builder()
-                        .content(filtered)
-                        .page(page)
-                        .size(size)
-                        .totalElements(responsePage.getTotalElements())
-                        .totalPages(responsePage.getTotalPages())
-                        .first(responsePage.isFirst())
-                        .last(responsePage.isLast())
-                        .build();
-            }
-        }
+                mapToTransactionResponse(t, wallet.getId()));
 
         return PagedResponse.<TransactionResponse>builder()
                 .content(responsePage.getContent())
@@ -84,8 +70,7 @@ public class WalletService {
                 .build();
     }
 
-    private TransactionResponse mapToTransactionResponse(Transfer transfer, Long currentWalletId,
-                                                          String directionFilter) {
+    private TransactionResponse mapToTransactionResponse(Transfer transfer, Long currentWalletId) {
         boolean isOutgoing = transfer.getSenderWallet().getId().equals(currentWalletId);
         String direction = isOutgoing ? "OUTGOING" : "INCOMING";
 

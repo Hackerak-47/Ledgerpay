@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  Filter,
   ArrowUpRight,
   ArrowDownLeft,
   ChevronLeft,
@@ -21,42 +20,45 @@ export const TransactionsPage: React.FC = () => {
   const [data, setData] = useState<PagedResponse<Transaction> | null>(null);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [direction, setDirection] = useState<string>('');
   const [status, setStatus] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
-
-  const fetchTransactions = async () => {
-    try {
-      setIsLoading(true);
-      const res = await getTransactionsApi({
-        page,
-        size: 10,
-        search: search.trim() || undefined,
-        direction: direction || undefined,
-        status: status || undefined,
-      });
-      setData(res);
-    } catch (err) {
-      console.error('Failed to fetch transactions:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchTransactions();
-  }, [page, direction, status]);
+    const fetchTransactions = async () => {
+      try {
+        setIsLoading(true);
+        const res = await getTransactionsApi({
+          page,
+          size: 10,
+          search: appliedSearch.trim() || undefined,
+          direction: direction || undefined,
+          status: status || undefined,
+        });
+        setData(res);
+        setError(null);
+      } catch (err) {
+        console.error('Failed to fetch transactions:', err);
+        setError('Could not load transactions. Please try again.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    void fetchTransactions();
+  }, [page, appliedSearch, direction, status]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(0);
-    fetchTransactions();
+    setAppliedSearch(search);
   };
 
   const formatCurrency = (val: number, currency: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency || 'USD',
+      currency: currency || 'INR',
     }).format(val);
   };
 
@@ -116,6 +118,11 @@ export const TransactionsPage: React.FC = () => {
       </div>
 
       <div className="bg-white rounded-card border border-[#DFE3E8] shadow-card overflow-hidden">
+        {error && (
+          <div role="alert" className="p-4 text-xs text-[#C2414B] border-b border-[#DFE3E8]">
+            {error}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F4F6F8] text-[#667085] font-semibold border-b border-[#DFE3E8]">

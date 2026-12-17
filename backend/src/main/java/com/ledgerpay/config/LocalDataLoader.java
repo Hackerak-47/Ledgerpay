@@ -49,11 +49,12 @@ public class LocalDataLoader implements CommandLineRunner {
         User neha = createUser("Neha Gupta", "neha@ledgerpay.in", passwordHash);
         User vikram = createUser("Vikram Malhotra", "vikram@ledgerpay.in", passwordHash);
 
-        Wallet wAarav = createWallet(aarav, new BigDecimal("75000.0000"));
-        Wallet wPriya = createWallet(priya, new BigDecimal("45000.0000"));
-        Wallet wRohan = createWallet(rohan, new BigDecimal("60000.0000"));
-        Wallet wNeha = createWallet(neha, new BigDecimal("15000.0000"));
-        Wallet wVikram = createWallet(vikram, new BigDecimal("120000.0000"));
+        // These are closing balances after the seeded transfer history below.
+        Wallet wAarav = createWallet(aarav, new BigDecimal("67800.0000"));
+        Wallet wPriya = createWallet(priya, new BigDecimal("48700.0000"));
+        Wallet wRohan = createWallet(rohan, new BigDecimal("66700.0000"));
+        Wallet wNeha = createWallet(neha, new BigDecimal("17800.0000"));
+        Wallet wVikram = createWallet(vikram, new BigDecimal("114000.0000"));
 
         seedTransfer(wAarav, wPriya, new BigDecimal("5000.0000"), "Flat rent contribution", 29);
         seedTransfer(wAarav, wRohan, new BigDecimal("8500.0000"), "Freelance web design milestone", 27);

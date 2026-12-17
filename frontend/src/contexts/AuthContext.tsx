@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User } from '../types';
-import { loginApi } from '../api/auth';
+import { User, AuthResponse } from '../types';
+import { loginApi, registerApi } from '../api/auth';
 
 interface AuthContextType {
   user: User | null;
@@ -8,6 +8,7 @@ interface AuthContextType {
   walletId: number | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -32,8 +33,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [token]);
 
-  const login = async (email: string, password: string) => {
-    const authData = await loginApi(email, password);
+  const persistSession = (authData: AuthResponse) => {
     setToken(authData.token);
     const currentUser: User = {
       id: authData.walletId,
@@ -45,6 +45,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('ledgerpay_token', authData.token);
     localStorage.setItem('ledgerpay_user', JSON.stringify(currentUser));
     localStorage.setItem('ledgerpay_wallet_id', String(authData.walletId));
+  };
+
+  const login = async (email: string, password: string) => {
+    const authData = await loginApi(email, password);
+    persistSession(authData);
+  };
+
+  const register = async (name: string, email: string, password: string) => {
+    const authData = await registerApi(name, email, password);
+    persistSession(authData);
   };
 
   const logout = () => {
@@ -65,6 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         walletId,
         isAuthenticated: !!token,
         login,
+        register,
         logout,
       }}
     >

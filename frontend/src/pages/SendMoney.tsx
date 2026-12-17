@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Send,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
   Shield,
   RotateCcw,
   Receipt,
-  UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getWalletApi } from '../api/wallet';
@@ -44,7 +42,7 @@ export const SendMoney: React.FC = () => {
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: wallet?.currency || 'USD',
+      currency: wallet?.currency || 'INR',
     }).format(val);
   };
 
@@ -108,11 +106,6 @@ export const SendMoney: React.FC = () => {
     setTransferResult(null);
     setStep('form');
     getWalletApi().then((data) => setWallet(data));
-  };
-
-  const selectCounterparty = (email: string) => {
-    setRecipientEmail(email);
-    setError(null);
   };
 
   return (
@@ -194,43 +187,22 @@ export const SendMoney: React.FC = () => {
               <Input
                 label="Recipient Email"
                 type="email"
-                placeholder="bob@ledgerpay.demo"
+                placeholder="recipient@example.com"
                 value={recipientEmail}
                 onChange={(e) => setRecipientEmail(e.target.value)}
                 required
               />
-
-              <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] text-[#667085] flex items-center gap-1">
-                  <UserCheck className="w-3 h-3" /> Quick pick:
-                </span>
-                {[
-                  'bob@ledgerpay.demo',
-                  'carol@ledgerpay.demo',
-                  'david@ledgerpay.demo',
-                  'eve@ledgerpay.demo',
-                ]
-                  .filter((e) => e !== user?.email)
-                  .map((email) => (
-                    <button
-                      key={email}
-                      type="button"
-                      onClick={() => selectCounterparty(email)}
-                      className="px-2 py-0.5 text-[11px] bg-[#F4F6F8] hover:bg-gray-200 text-[#17212F] border border-[#DFE3E8] rounded transition-colors"
-                    >
-                      {email.split('@')[0]}
-                    </button>
-                  ))}
-              </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-[#17212F]">Transfer Amount (USD)</label>
+                <label className="text-xs font-semibold text-[#17212F]">
+                  Transfer Amount ({wallet?.currency || 'INR'})
+                </label>
                 <span className="text-xs text-[#667085]">
                   Available:{' '}
                   <span className="font-semibold text-[#17212F]">
-                    {wallet ? formatCurrency(wallet.balance) : '$0.00'}
+                    {wallet ? formatCurrency(wallet.balance) : '₹0.00'}
                   </span>
                 </span>
               </div>
@@ -291,7 +263,7 @@ export const SendMoney: React.FC = () => {
             </div>
             <div className="flex justify-between text-xs py-1">
               <span className="text-[#667085]">Settlement Fee</span>
-              <span className="text-[#218568] font-semibold">$0.00 (Zero Fee)</span>
+              <span className="text-[#218568] font-semibold">{formatCurrency(0)} (Zero Fee)</span>
             </div>
             {description && (
               <div className="flex justify-between text-xs py-1">

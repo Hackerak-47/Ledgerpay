@@ -22,6 +22,25 @@ public interface TransferRepository extends JpaRepository<Transfer, Long> {
     Optional<Transfer> findBySenderWalletIdAndIdempotencyKey(@Param("walletId") Long walletId,
                                                               @Param("key") String key);
 
+    @Query("SELECT t FROM Transfer t WHERE (t.senderWallet.id = :walletId OR t.recipientWallet.id = :walletId) " +
+           "AND (:search IS NULL OR :search = '' " +
+           "OR LOWER(COALESCE(t.description, '')) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "OR (t.senderWallet.id = :walletId AND " +
+           "(LOWER(t.recipientWallet.user.name) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "OR LOWER(t.recipientWallet.user.email) LIKE LOWER(CONCAT('%', :search, '%')))) " +
+           "OR (t.recipientWallet.id = :walletId AND " +
+           "(LOWER(t.senderWallet.user.name) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "OR LOWER(t.senderWallet.user.email) LIKE LOWER(CONCAT('%', :search, '%'))))) " +
+           "AND (:status IS NULL OR t.status = :status) " +
+           "AND (:direction IS NULL OR (:direction = 'OUTGOING' AND t.senderWallet.id = :walletId) " +
+           "OR (:direction = 'INCOMING' AND t.recipientWallet.id = :walletId)) " +
+           "ORDER BY t.createdAt DESC")
+    Page<Transfer> findWalletTransactions(@Param("walletId") Long walletId,
+                                          @Param("search") String search,
+                                          @Param("status") TransferStatus status,
+                                          @Param("direction") String direction,
+                                          Pageable pageable);
+
     @Query("SELECT t FROM Transfer t WHERE t.senderWallet.id = :walletId OR t.recipientWallet.id = :walletId " +
            "ORDER BY t.createdAt DESC")
     Page<Transfer> findAllByWalletId(@Param("walletId") Long walletId, Pageable pageable);
@@ -42,12 +61,4 @@ public interface TransferRepository extends JpaRepository<Transfer, Long> {
     long countFailedBySenderWalletIdAndCreatedAtAfter(@Param("walletId") Long walletId,
                                                       @Param("since") OffsetDateTime since);
 
-    @Query("SELECT t FROM Transfer t WHERE (t.senderWallet.id = :walletId OR t.recipientWallet.id = :walletId) " +
-           "AND (:search IS NULL OR :search = '' OR LOWER(t.description) LIKE LOWER(CONCAT('%', :search, '%'))) " +
-           "AND (:status IS NULL OR t.status = :status) " +
-           "ORDER BY t.createdAt DESC")
-    Page<Transfer> findByWalletIdWithFilters(@Param("walletId") Long walletId,
-                                             @Param("search") String search,
-                                             @Param("status") TransferStatus status,
-                                             Pageable pageable);
 }

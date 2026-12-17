@@ -1,134 +1,160 @@
-# ==============================================================================
-# LedgerPay - Automated Performance & Concurrency Benchmark Runner
-# ==============================================================================
+# LedgerPay - Sequential API performance and accounting audit
 param(
     [string]$BaseUrl = "http://localhost:8080",
     [int]$ReadIterations = 100,
-    [int]$ConcurrentTransfers = 10
+    [int]$TransferIterations = 10,
+    [decimal]$TransferAmount = 100.00,
+    [string]$SenderEmail = "aarav@ledgerpay.in",
+    [string]$RecipientEmail = "priya@ledgerpay.in",
+    [string]$Password = "demo1234"
 )
 
+$ErrorActionPreference = "Stop"
+
+function Get-Percentile {
+    param([double[]]$Values, [double]$Percentile)
+    if ($Values.Count -eq 0) { return $null }
+    # Nearest-rank percentile: rank = ceil(p * n), converted to a zero-based index.
+    $index = [Math]::Max(0, [Math]::Ceiling($Percentile * $Values.Count) - 1)
+    return $Values[([int]$index)]
+}
+
+function Get-LedgerSummary {
+    param([hashtable]$Headers)
+    return Invoke-RestMethod -Uri "$BaseUrl/api/ledger/summary" -Method Get -Headers $Headers
+}
+
+if ($ReadIterations -lt 1 -or $TransferIterations -lt 0 -or $TransferAmount -le 0) {
+    throw "ReadIterations must be >= 1, TransferIterations >= 0, and TransferAmount > 0."
+}
+
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  LedgerPay Backend Performance & Correctness Suite       " -ForegroundColor Cyan
+Write-Host " LedgerPay Sequential Performance & Accounting Audit" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Target: $BaseUrl"
-Write-Host ""
+Write-Host "This runner performs sequential requests; it is not a concurrency benchmark."
 
-# 1. Health & Actuator Check
-Write-Host "[1/5] Checking Service Health & Actuator..." -NoNewline
 try {
     $health = Invoke-RestMethod -Uri "$BaseUrl/actuator/health" -Method Get -TimeoutSec 5
-    Write-Host " OK ($($health.status))" -ForegroundColor Green
+    Write-Host "Service health: $($health.status)" -ForegroundColor Green
 } catch {
-    Write-Host " FAILED! Is the backend running on $BaseUrl?" -ForegroundColor Red
+    Write-Error "Service health check failed at $BaseUrl. Is the backend running? $_"
     exit 1
 }
 
-# 2. Authenticate
-Write-Host "[2/5] Authenticating Demo User (Aarav Sharma)..." -NoNewline
-$loginBody = @{
-    email = "aarav@ledgerpay.in"
-    password = "demo1234"
-} | ConvertTo-Json
-
+$loginBody = @{ email = $SenderEmail; password = $Password } | ConvertTo-Json
 try {
-    $authResp = Invoke-RestMethod -Uri "$BaseUrl/api/auth/login" -Method Post -ContentType "application/json" -Body $loginBody
-    $token = $authResp.token
-    Write-Host " SUCCESS" -ForegroundColor Green
+    $authResp = Invoke-RestMethod -Uri "$BaseUrl/api/auth/login" -Method Post `
+        -ContentType "application/json" -Body $loginBody
+    $headers = @{ Authorization = "Bearer $($authResp.token)"; "Content-Type" = "application/json" }
 } catch {
-    Write-Host " FAILED to login: $_" -ForegroundColor Red
+    Write-Error "Login failed for $SenderEmail. $_"
     exit 1
 }
 
-$headers = @{
-    "Authorization" = "Bearer $token"
-    "Content-Type" = "application/json"
-}
-
-# 3. Benchmark Read Latency
-Write-Host "[3/5] Benchmarking GET /api/wallet ($ReadIterations sequential reads)..."
-$latencies = @()
-for ($i = 1; $i -le $ReadIterations; $i++) {
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $wallet = Invoke-RestMethod -Uri "$BaseUrl/api/wallet" -Method Get -Headers $headers
-    $sw.Stop()
-    $latencies += $sw.ElapsedMilliseconds
-}
-
-$sorted = $latencies | Sort-Object
-$p50 = $sorted[[Math]::Floor($sorted.Count * 0.50)]
-$p95 = $sorted[[Math]::Floor($sorted.Count * 0.95)]
-$p99 = $sorted[[Math]::Floor($sorted.Count * 0.99)]
-$avg = ($latencies | Measure-Object -Average).Average
-
-Write-Host "      Reads Completed: $ReadIterations" -ForegroundColor Gray
-Write-Host "      Average Latency: $([Math]::Round($avg, 2)) ms" -ForegroundColor Gray
-Write-Host "      p50 Latency    : $p50 ms" -ForegroundColor Gray
-Write-Host "      p95 Latency    : $p95 ms" -ForegroundColor Gray
-Write-Host "      p99 Latency    : $p99 ms" -ForegroundColor Gray
-
-# 4. Check Initial Balances
-$initialWallet = Invoke-RestMethod -Uri "$BaseUrl/api/wallet" -Method Get -Headers $headers
-Write-Host "[4/5] Initial Balance: $([Math]::Round($initialWallet.balance, 2)) $($initialWallet.currency)" -ForegroundColor Yellow
-
-# 5. Execute Concurrent Transfers
-Write-Host "[5/5] Executing $ConcurrentTransfers Transfers with Idempotency Keys..."
-$transferLatencies = @()
-$transferAmount = 100.00
-
-for ($j = 1; $j -le $ConcurrentTransfers; $j++) {
-    $idempotencyKey = [System.Guid]::NewGuid().ToString()
-    $transferBody = @{
-        recipientEmail = "priya@ledgerpay.in"
-        amount = $transferAmount
-        description = "Automated benchmark transfer #$j"
-    } | ConvertTo-Json
-
-    $tHeaders = @{
-        "Authorization" = "Bearer $token"
-        "Content-Type" = "application/json"
-        "Idempotency-Key" = $idempotencyKey
-    }
-
+$readLatencies = [System.Collections.Generic.List[double]]::new()
+$readFailures = 0
+$readRunClock = [System.Diagnostics.Stopwatch]::StartNew()
+for ($i = 0; $i -lt $ReadIterations; $i++) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
-        $tResp = Invoke-RestMethod -Uri "$BaseUrl/api/transfers" -Method Post -Headers $tHeaders -Body $transferBody
+        Invoke-RestMethod -Uri "$BaseUrl/api/wallet" -Method Get -Headers $headers | Out-Null
         $sw.Stop()
-        $transferLatencies += $sw.ElapsedMilliseconds
+        $readLatencies.Add($sw.Elapsed.TotalMilliseconds)
     } catch {
         $sw.Stop()
-        Write-Host "      Transfer #$j Error: $_" -ForegroundColor Red
+        $readFailures++
+        Write-Warning "Wallet read $($i + 1) failed: $_"
+    }
+}
+$readRunClock.Stop()
+
+$beforeWallet = Invoke-RestMethod -Uri "$BaseUrl/api/wallet" -Method Get -Headers $headers
+$beforeSummary = Get-LedgerSummary -Headers $headers
+$transferLatencies = [System.Collections.Generic.List[double]]::new()
+$transferErrors = 0
+$successfulTransfers = 0
+$successfulAmount = [decimal]0
+$currency = $beforeWallet.currency
+$transferRunClock = [System.Diagnostics.Stopwatch]::StartNew()
+
+for ($j = 0; $j -lt $TransferIterations; $j++) {
+    $key = [guid]::NewGuid().ToString()
+    $body = @{
+        recipientEmail = $RecipientEmail
+        amount = $TransferAmount
+        description = "Sequential benchmark transfer $($j + 1)"
+    } | ConvertTo-Json
+    $transferHeaders = @{
+        Authorization = "Bearer $($authResp.token)"
+        "Content-Type" = "application/json"
+        "Idempotency-Key" = $key
+    }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        $response = Invoke-RestMethod -Uri "$BaseUrl/api/transfers" -Method Post `
+            -Headers $transferHeaders -Body $body
+        $sw.Stop()
+        $transferLatencies.Add($sw.Elapsed.TotalMilliseconds)
+        $successfulTransfers++
+        $successfulAmount += [decimal]$response.amount
+        $currency = $response.currency
+    } catch {
+        $sw.Stop()
+        $transferErrors++
+        Write-Warning "Transfer $($j + 1) failed: $_"
+    }
+}
+$transferRunClock.Stop()
+
+$afterWallet = Invoke-RestMethod -Uri "$BaseUrl/api/wallet" -Method Get -Headers $headers
+$afterSummary = Get-LedgerSummary -Headers $headers
+$expectedBalance = [decimal]$beforeWallet.balance - $successfulAmount
+$balanceDelta = [decimal]$afterWallet.balance - $expectedBalance
+$debitDelta = [decimal]$afterSummary.totalDebits - [decimal]$beforeSummary.totalDebits
+$creditDelta = [decimal]$afterSummary.totalCredits - [decimal]$beforeSummary.totalCredits
+$entryDelta = [long]$afterSummary.entryCount - [long]$beforeSummary.entryCount
+$expectedDebitDelta = $successfulAmount
+$expectedCreditDelta = [decimal]0
+$expectedEntryDelta = 2 * $successfulTransfers
+$balancePass = ([Math]::Abs([double]$balanceDelta) -lt 0.0001)
+$ledgerPass = ([Math]::Abs([double]($debitDelta - $expectedDebitDelta)) -lt 0.0001) -and
+    ([Math]::Abs([double]($creditDelta - $expectedCreditDelta)) -lt 0.0001) -and
+    ($entryDelta -eq $expectedEntryDelta)
+
+function Show-LatencySummary {
+    param([string]$Label, [System.Collections.Generic.List[double]]$Samples, [int]$Failures,
+        [int]$Requested, [double]$ElapsedSeconds)
+    if ($Samples.Count -gt 0) {
+        $sorted = [double[]]@($Samples | Sort-Object)
+        $average = ($sorted | Measure-Object -Average).Average
+        $rps = if ($elapsedSeconds -gt 0) { [Math]::Round($Samples.Count / $elapsedSeconds, 2) } else { 0 }
+        Write-Host ("{0}: n={1}/{2}, avg={3} ms, p50={4} ms, p95={5} ms, p99={6} ms, sample-RPS={7}, failures={8}" -f `
+            $Label, $Samples.Count, $Requested, [Math]::Round($average, 2), `
+            (Get-Percentile $sorted 0.50), (Get-Percentile $sorted 0.95), `
+            (Get-Percentile $sorted 0.99), $rps, $Failures)
+    } else {
+        Write-Host "$Label`: no successful samples; requested=$Requested, failures=$Failures"
     }
 }
 
-$finalWallet = Invoke-RestMethod -Uri "$BaseUrl/api/wallet" -Method Get -Headers $headers
-$expectedBalance = $initialWallet.balance - ($ConcurrentTransfers * $transferAmount)
-$balanceDiff = [Math]::Abs($finalWallet.balance - $expectedBalance)
-
 Write-Host ""
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "                 CORRECTNESS AUDIT REPORT                 " -ForegroundColor Cyan
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "Starting Balance : $($initialWallet.balance) $($initialWallet.currency)"
-Write-Host "Transfers Sent   : $ConcurrentTransfers x ₹$transferAmount = ₹$($ConcurrentTransfers * $transferAmount)"
-Write-Host "Final Balance    : $($finalWallet.balance) $($finalWallet.currency)"
-Write-Host "Expected Balance : $expectedBalance $($initialWallet.currency)"
+Show-LatencySummary -Label "GET /api/wallet" -Samples $readLatencies -Failures $readFailures `
+    -Requested $ReadIterations -ElapsedSeconds $readRunClock.Elapsed.TotalSeconds
+Show-LatencySummary -Label "POST /api/transfers (sequential)" -Samples $transferLatencies -Failures $transferErrors `
+    -Requested $TransferIterations -ElapsedSeconds $transferRunClock.Elapsed.TotalSeconds
+Write-Host "CPU and heap: NOT MEASURED by this runner."
+Write-Host ""
+Write-Host "Accounting audit ($currency):"
+Write-Host "  Successful transfers: $successfulTransfers / $TransferIterations"
+Write-Host "  Successful outgoing amount: $successfulAmount"
+Write-Host "  Wallet balance: before=$($beforeWallet.balance), actual=$($afterWallet.balance), expected=$expectedBalance, delta=$balanceDelta"
+Write-Host "  Sender ledger deltas: debits=$debitDelta (expected $expectedDebitDelta), credits=$creditDelta (expected $expectedCreditDelta), entries=$entryDelta (expected $expectedEntryDelta)"
+Write-Host "  Balance parity: $(if ($balancePass) { 'PASS' } else { 'FAIL' })" -ForegroundColor $(if ($balancePass) { 'Green' } else { 'Red' })
+Write-Host "  Sender ledger deltas: $(if ($ledgerPass) { 'PASS' } else { 'FAIL' })" -ForegroundColor $(if ($ledgerPass) { 'Green' } else { 'Red' })
+Write-Host "  Global double-entry debit=credit: NOT VERIFIED (summary endpoint is scoped to this wallet)."
+Write-Host "=========================================================="
 
-if ($balanceDiff -lt 0.0001) {
-    Write-Host "Status           : PASSED (Exact Balance Parity Verified)" -ForegroundColor Green
-} else {
-    Write-Host "Status           : FAILED (Balance Mismatch: $balanceDiff)" -ForegroundColor Red
+if (-not $balancePass -or -not $ledgerPass -or $readFailures -gt 0 -or $transferErrors -gt 0) {
+    exit 2
 }
-
-# Fetch Ledger Summary
-try {
-    $summary = Invoke-RestMethod -Uri "$BaseUrl/api/ledger/summary" -Method Get -Headers $headers
-    Write-Host "Ledger Debits    : ₹$($summary.totalDebits)"
-    Write-Host "Ledger Credits   : ₹$($summary.totalCredits)"
-    Write-Host "Total Entries    : $($summary.entryCount)"
-    Write-Host "Accounting State : BALANCED (Double-Entry Preserved)" -ForegroundColor Green
-} catch {
-    Write-Host "Could not fetch ledger summary" -ForegroundColor DarkGray
-}
-
-Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "Benchmarking run complete. Update performance-metrics.txt with observed figures."

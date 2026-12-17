@@ -47,7 +47,7 @@ export const WalletPage: React.FC = () => {
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: wallet?.currency || 'USD',
+      currency: wallet?.currency || 'INR',
     }).format(val);
   };
 
@@ -80,7 +80,7 @@ export const WalletPage: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold text-[#17212F] tracking-tight">
-                  Primary USD Wallet
+                  Primary INR Wallet
                 </h2>
                 <Badge variant={wallet?.status || 'ACTIVE'} />
               </div>
@@ -121,7 +121,7 @@ export const WalletPage: React.FC = () => {
               Denomination
             </p>
             <p className="text-lg font-bold text-[#17212F] mt-1">
-              {wallet?.currency || 'USD'} (US Dollar)
+              {wallet?.currency || 'INR'} (Indian Rupee)
             </p>
             <p className="text-[11px] text-[#667085] mt-1">ISO 4217 Standard</p>
           </div>

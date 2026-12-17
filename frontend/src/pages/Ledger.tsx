@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   ShieldCheck,
   ChevronLeft,
   ChevronRight,
-  Info,
   Scale,
 } from 'lucide-react';
 import { getLedgerEntriesApi, getLedgerSummaryApi } from '../api/ledger';
@@ -15,8 +13,6 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export const LedgerPage: React.FC = () => {
-  const navigate = useNavigate();
-
   const [entriesData, setEntriesData] = useState<PagedResponse<LedgerEntry> | null>(null);
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [page, setPage] = useState(0);
@@ -42,10 +38,10 @@ export const LedgerPage: React.FC = () => {
     fetchLedger();
   }, [page]);
 
-  const formatCurrency = (val: number, currency = 'USD') => {
+  const formatCurrency = (val: number, currency = 'INR') => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency || 'USD',
+      currency: currency || 'INR',
     }).format(val);
   };
 
@@ -72,7 +68,7 @@ export const LedgerPage: React.FC = () => {
               Immutable Double-Entry General Ledger
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              In financial systems, account balances must never be arbitrarily updated. Every money movement creates matching, irrevocable <span className="font-semibold text-white">DEBIT</span> and <span className="font-semibold text-white">CREDIT</span> entries within an atomic database transaction. Balances represent the mathematical sum of historical entries.
+              Every transfer creates matching, append-only <span className="font-semibold text-white">DEBIT</span> and <span className="font-semibold text-white">CREDIT</span> entries in one database transaction. Wallet balances are maintained from their opening balance plus posted credits and debits.
             </p>
           </div>
         </div>

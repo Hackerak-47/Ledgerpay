@@ -1,25 +1,40 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Shield, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, Shield } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { Alert } from '../components/ui/Alert';
 
 export const Login: React.FC = () => {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const navigate = useNavigate();
+
+  const switchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'register' && name.trim().length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
     if (!email || !password) {
       setError('Please provide both email and password.');
+      return;
+    }
+    if (mode === 'register' && password.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
@@ -27,21 +42,22 @@ export const Login: React.FC = () => {
     setIsLoading(true);
 
     try {
-      await login(email, password);
+      if (mode === 'register') {
+        await register(name.trim(), email, password);
+      } else {
+        await login(email, password);
+      }
       navigate('/dashboard');
     } catch (err: any) {
       const message =
-        err.response?.data?.message || 'Authentication failed. Please check your credentials.';
+        err.response?.data?.message ||
+        (mode === 'register'
+          ? 'Registration failed. Please check your details.'
+          : 'Authentication failed. Please check your credentials.');
       setError(message);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const fillDemoAccount = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword('demo1234');
-    setError(null);
   };
 
   return (
@@ -73,9 +89,38 @@ export const Login: React.FC = () => {
             </div>
 
             <div className="mb-6">
-              <h2 className="text-xl font-bold text-[#17212F] tracking-tight">Sign in to your account</h2>
+              <div className="inline-flex rounded bg-[#F4F6F8] p-1 border border-[#DFE3E8] mb-5">
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
+                    mode === 'login'
+                      ? 'bg-white text-[#17212F] shadow-sm'
+                      : 'text-[#667085] hover:text-[#17212F]'
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('register')}
+                  className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
+                    mode === 'register'
+                      ? 'bg-white text-[#17212F] shadow-sm'
+                      : 'text-[#667085] hover:text-[#17212F]'
+                  }`}
+                >
+                  Create Account
+                </button>
+              </div>
+
+              <h2 className="text-xl font-bold text-[#17212F] tracking-tight">
+                {mode === 'login' ? 'Sign in to your account' : 'Create your account'}
+              </h2>
               <p className="text-xs text-[#667085] mt-1">
-                Access your wallet balance, transactions, and audit ledger entries.
+                {mode === 'login'
+                  ? 'Access your wallet balance, transactions, and audit ledger entries.'
+                  : 'Register with your email and password to open a new wallet.'}
               </p>
             </div>
 
@@ -88,10 +133,21 @@ export const Login: React.FC = () => {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'register' && (
+                <Input
+                  label="Full Name"
+                  type="text"
+                  placeholder="Your full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              )}
+
               <Input
                 label="Email address"
                 type="email"
-                placeholder="alice@ledgerpay.demo"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -122,33 +178,38 @@ export const Login: React.FC = () => {
                 isLoading={isLoading}
                 className="w-full mt-2"
               >
-                Sign In
+                {mode === 'login' ? 'Sign In' : 'Create Account'}
               </Button>
             </form>
           </div>
 
           <div className="mt-8 pt-6 border-t border-[#DFE3E8]">
-            <p className="text-xs font-semibold text-[#17212F] mb-2">
-              Development Sandbox Accounts:
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { name: 'Alice Chen', email: 'alice@ledgerpay.demo' },
-                { name: 'Bob Martinez', email: 'bob@ledgerpay.demo' },
-                { name: 'Carol Singh', email: 'carol@ledgerpay.demo' },
-              ].map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => fillDemoAccount(acc.email)}
-                  className="px-2.5 py-1 text-xs bg-[#F4F6F8] hover:bg-gray-200 border border-[#DFE3E8] rounded text-[#17212F] transition-colors"
-                >
-                  {acc.name}
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-[#667085] mt-2">
-              Default password for all demo accounts is <span className="font-mono font-semibold">demo1234</span>
+            <p className="text-[11px] text-[#667085]">
+              {mode === 'login' ? (
+                <>
+                  New here?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('register')}
+                    className="font-semibold text-[#172B4D] hover:underline"
+                  >
+                    Create an account
+                  </button>{' '}
+                  with your email and password.
+                </>
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="font-semibold text-[#172B4D] hover:underline"
+                  >
+                    Sign in
+                  </button>
+                  .
+                </>
+              )}
             </p>
           </div>
         </div>

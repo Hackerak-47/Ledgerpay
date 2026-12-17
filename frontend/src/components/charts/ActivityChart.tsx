@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 
 interface ActivityChartProps {
+  currency: string;
   data: {
     day: string;
     incoming: number;
@@ -17,7 +18,12 @@ interface ActivityChartProps {
   }[];
 }
 
-export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => {
+export const ActivityChart: React.FC<ActivityChartProps> = ({ data, currency }) => {
+  const formatAmount = (value: number) => new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(value);
   return (
     <div className="w-full h-52">
       <ResponsiveContainer width="100%" height="100%">
@@ -36,7 +42,7 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => {
             tick={{ fontSize: 11, fill: '#667085' }}
             axisLine={{ stroke: '#DFE3E8' }}
             tickLine={false}
-            tickFormatter={(value) => `$${value}`}
+            tickFormatter={formatAmount}
           />
           <Tooltip
             contentStyle={{
@@ -47,7 +53,7 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => {
               boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
             }}
             formatter={(value: number) => [
-              new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value),
+              new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(value),
             ]}
           />
           <Legend

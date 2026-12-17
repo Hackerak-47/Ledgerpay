@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   AlertTriangle,
   Clock,
-  ArrowRight,
   BookOpen,
 } from 'lucide-react';
 import { getTransferByIdApi } from '../api/transfers';
@@ -27,7 +26,7 @@ export const TransactionDetailPage: React.FC = () => {
       setIsLoading(true);
       getTransferByIdApi(Number(id))
         .then((data) => setTransfer(data))
-        .catch((err) => setError('Could not load transaction details.'))
+        .catch(() => setError('Could not load transaction details.'))
         .finally(() => setIsLoading(false));
     }
   }, [id]);
@@ -35,7 +34,7 @@ export const TransactionDetailPage: React.FC = () => {
   const formatCurrency = (val: number, currency: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency || 'USD',
+      currency: currency || 'INR',
     }).format(val);
   };
 
@@ -50,6 +49,15 @@ export const TransactionDetailPage: React.FC = () => {
       second: '2-digit',
     });
   };
+
+  const ledgerEntries = transfer?.ledgerEntries ?? [];
+  const debitTotal = ledgerEntries
+    .filter((entry) => entry.entryType === 'DEBIT')
+    .reduce((total, entry) => total + entry.amount, 0);
+  const creditTotal = ledgerEntries
+    .filter((entry) => entry.entryType === 'CREDIT')
+    .reduce((total, entry) => total + entry.amount, 0);
+  const ledgerBalanced = ledgerEntries.length === 2 && debitTotal === creditTotal;
 
   if (isLoading) {
     return (
@@ -161,8 +169,15 @@ export const TransactionDetailPage: React.FC = () => {
                 Associated Double-Entry Ledger Records
               </h3>
             </div>
-            <span className="text-[11px] text-[#218568] font-semibold flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" /> Balanced Sum: 0.00
+            <span
+              className={`text-[11px] font-semibold flex items-center gap-1 ${
+                ledgerBalanced ? 'text-[#218568]' : 'text-[#C2414B]'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {ledgerBalanced
+                ? `Balanced: ${formatCurrency(creditTotal - debitTotal, transfer.currency)}`
+                : 'Ledger balance check failed'}
             </span>
           </div>
 

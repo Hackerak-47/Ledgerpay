@@ -17,6 +17,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ActivityChart } from '../components/charts/ActivityChart';
+import { Alert } from '../components/ui/Alert';
 
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
@@ -24,6 +25,7 @@ export const Dashboard: React.FC = () => {
 
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [totalTransactions, setTotalTransactions] = useState<number>(0);
   const [showBalance, setShowBalance] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,10 +36,12 @@ export const Dashboard: React.FC = () => {
         setIsLoading(true);
         const [walletData, transactionsData] = await Promise.all([
           getWalletApi(),
-          getTransactionsApi({ page: 0, size: 7 }),
+          getTransactionsApi({ page: 0, size: 100 }),
         ]);
         setWallet(walletData);
-        setTransactions(transactionsData.content || []);
+        const content = transactionsData.content || [];
+        setTransactions(content);
+        setTotalTransactions(transactionsData.totalElements ?? content.length);
       } catch (err: any) {
         setError('Failed to load wallet data. Please try again.');
       } finally {
@@ -51,7 +55,7 @@ export const Dashboard: React.FC = () => {
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: wallet?.currency || 'USD',
+      currency: wallet?.currency || 'INR',
     }).format(val);
   };
 
@@ -104,6 +108,7 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {error && <Alert type="error" message={error} />}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-card border border-[#DFE3E8] shadow-card">
         <div>
           <h2 className="text-base font-bold text-[#17212F] tracking-tight">
@@ -112,7 +117,7 @@ export const Dashboard: React.FC = () => {
           <p className="text-xs text-[#667085] mt-0.5">
             Wallet ID: #{wallet?.id || '—'} · Status:{' '}
             <span className="text-[#218568] font-medium">{wallet?.status || 'ACTIVE'}</span> · Currency:{' '}
-            {wallet?.currency || 'USD'}
+            {wallet?.currency || 'INR'}
           </p>
         </div>
 
@@ -178,12 +183,16 @@ export const Dashboard: React.FC = () => {
             <Skeleton className="h-8 w-28 mb-2" />
           ) : (
             <p className="text-2xl font-bold text-[#17212F] tracking-tight">
-              {transactions.length} Transfers
+              {totalTransactions} {totalTransactions === 1 ? 'Transfer' : 'Transfers'}
             </p>
           )}
 
           <div className="mt-3 pt-3 border-t border-[#DFE3E8] flex items-center justify-between text-xs text-[#667085]">
-            <span>Past 7 recorded events</span>
+            <span>
+              {totalTransactions > transactions.length
+                ? `Latest ${transactions.length} loaded`
+                : 'All recorded transfers'}
+            </span>
             <span className="text-[#344563] font-medium">Audited</span>
           </div>
         </div>
@@ -213,9 +222,9 @@ export const Dashboard: React.FC = () => {
           <div className="flex items-center justify-between mb-3">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#17212F]">
-                Settlement Flow (7 Days)
+                Recent Settlement Flow
               </h3>
-              <p className="text-[11px] text-[#667085]">Daily incoming and outgoing transfer volume</p>
+              <p className="text-[11px] text-[#667085]">Daily totals within the latest 100 transactions</p>
             </div>
           </div>
 
@@ -224,7 +233,7 @@ export const Dashboard: React.FC = () => {
               <Skeleton className="h-44 w-full" />
             </div>
           ) : (
-            <ActivityChart data={buildChartData()} />
+            <ActivityChart data={buildChartData()} currency={wallet?.currency || 'INR'} />
           )}
         </div>
 

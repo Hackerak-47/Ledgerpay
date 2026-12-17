@@ -29,6 +29,8 @@ import java.util.List;
 @Slf4j
 public class AuthService {
 
+    private static final BigDecimal INITIAL_SIGNUP_BALANCE = new BigDecimal("500.0000");
+
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepository userRepository;
@@ -77,14 +79,10 @@ public class AuthService {
                 .build();
         user = userRepository.save(user);
 
-        BigDecimal startingBalance = request.getInitialDeposit() != null && request.getInitialDeposit().compareTo(BigDecimal.ZERO) > 0
-                ? request.getInitialDeposit()
-                : new BigDecimal("50000.0000");
-
         Wallet wallet = Wallet.builder()
                 .user(user)
                 .currency("INR")
-                .balance(startingBalance)
+                .balance(INITIAL_SIGNUP_BALANCE)
                 .status(Wallet.WalletStatus.ACTIVE)
                 .createdAt(OffsetDateTime.now())
                 .build();
@@ -98,8 +96,8 @@ public class AuthService {
 
         String token = jwtTokenProvider.generateToken(userDetails);
 
-        log.info("Registered new user {} with wallet id {} and starting balance ₹{}",
-                user.getEmail(), wallet.getId(), startingBalance);
+        log.info("Registered new user {} with wallet id {} and opening balance {} INR",
+                user.getEmail(), wallet.getId(), INITIAL_SIGNUP_BALANCE);
 
         return AuthResponse.builder()
                 .token(token)

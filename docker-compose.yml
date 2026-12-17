@@ -1,5 +1,3 @@
-version: '3.8'
-
 # LedgerPay — Local Development Infrastructure
 # This file runs only PostgreSQL. The backend and frontend run directly on your machine.
 # Usage: docker compose up -d
@@ -10,15 +8,15 @@ services:
     container_name: ledgerpay-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ledgerpay
-      POSTGRES_USER: ledgerpay
-      POSTGRES_PASSWORD: ledgerpay_secret
+      POSTGRES_DB: ${POSTGRES_DB:-ledgerpay}
+      POSTGRES_USER: ${DB_USERNAME:-ledgerpay}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ledgerpay_secret}
     ports:
       - "5432:5432"
     volumes:
       - ledgerpay_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ledgerpay -d ledgerpay"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 5
