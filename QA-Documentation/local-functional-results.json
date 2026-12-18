@@ -1,0 +1,112 @@
+[
+  {
+    "case": "FCT-01",
+    "verdict": "Pass",
+    "evidence": "200; account details and token returned"
+  },
+  {
+    "case": "FCT-07",
+    "verdict": "Pass",
+    "evidence": "200; owner, currency and status checked"
+  },
+  {
+    "case": "FCT-02",
+    "verdict": "Pass",
+    "evidence": "201; wallet created; opening balance 500.0 INR"
+  },
+  {
+    "case": "FCT-03",
+    "verdict": "Pass",
+    "evidence": "HTTP 400; name error True"
+  },
+  {
+    "case": "FCT-04",
+    "verdict": "Pass",
+    "evidence": "HTTP 400 after initial registration"
+  },
+  {
+    "case": "FCT-05",
+    "verdict": "Pass",
+    "evidence": "Lengths [1, 2, 100, 101]; HTTP [400, 201, 201, 400]"
+  },
+  {
+    "case": "FCT-06",
+    "verdict": "Pass",
+    "evidence": "Lengths [5, 6, 64, 65]; HTTP [400, 201, 201, 400]"
+  },
+  {
+    "case": "FCT-08",
+    "verdict": "Pass",
+    "evidence": "HTTP 200/200; pages 0/1"
+  },
+  {
+    "case": "FCT-09",
+    "verdict": "Pass",
+    "evidence": "HTTP 200; matching rows 2"
+  },
+  {
+    "case": "FCT-10",
+    "verdict": "Pass",
+    "evidence": "HTTP 201; sender 67800.0 to 67799.0; recipient 48700.0 to 48701.0; response postings 0; ledger postings 2"
+  },
+  {
+    "case": "FCT-11",
+    "verdict": "Pass",
+    "evidence": "HTTP 400; failed records 1; postings 0; balances checked"
+  },
+  {
+    "case": "FCT-12",
+    "verdict": "Pass",
+    "evidence": "HTTP [400, 400, 400]; balances checked"
+  },
+  {
+    "case": "FCT-13",
+    "verdict": "Pass",
+    "evidence": "HTTP [400, 400]; balances checked"
+  },
+  {
+    "case": "FCT-14",
+    "verdict": "Pass",
+    "evidence": "HTTP 400; balances checked"
+  },
+  {
+    "case": "FCT-15",
+    "verdict": "Pass",
+    "evidence": "HTTP 404; balances checked"
+  },
+  {
+    "case": "FCT-16",
+    "verdict": "Pass",
+    "evidence": "HTTP 400; balances checked"
+  },
+  {
+    "case": "FCT-17",
+    "verdict": "Pass",
+    "evidence": "HTTP 201; same reference True; balances checked"
+  },
+  {
+    "case": "FCT-18",
+    "verdict": "Pass",
+    "evidence": "HTTP 409; balances checked"
+  },
+  {
+    "case": "FCT-19",
+    "verdict": "Fail",
+    "evidence": "History HTTP 500; detail HTTP 500; history contains reference False"
+  },
+  {
+    "case": "FCT-20",
+    "verdict": "Pass",
+    "evidence": "HTTP 200/200/200; count 9; totals compared"
+  },
+  {
+    "case": "FCT-13-BOUNDARY",
+    "verdict": "Pass",
+    "evidence": "Minimum amount HTTP 201"
+  },
+  {
+    "case": "FCT-21",
+    "verdict": "Pass",
+    "evidence": "HTTP [201, 201]; references 2; postings 4; sender 67798.99 to 67794.99; recipient 48701.01 to 48705.01"
+  }
+]

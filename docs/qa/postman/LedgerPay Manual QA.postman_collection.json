@@ -1,0 +1,161 @@
+{
+  "info": {
+    "name": "LedgerPay Manual QA Training",
+    "description": "Starter collection for the local LedgerPay API. Login uses No Auth. For protected requests, copy the returned token into the jwtToken collection variable; do not commit a real token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login — demo user",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login is public; set Authorization to No Auth. After observing a successful response, copy its token into the jwtToken collection variable for the protected wallet request."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Registration validation (negative cases)",
+      "item": [
+        {
+          "name": "Register — invalid email",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Invalid Email\",\n  \"email\": \"plain-text\",\n  \"password\": \"ValidPass123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Expected from request validation: HTTP 400 with an email field error. No user should be created. Run only against the local training API."
+          },
+          "response": []
+        },
+        {
+          "name": "Register — password below minimum length",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Short Password\",\n  \"email\": \"qa-short-password@example.com\",\n  \"password\": \"12345\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Registration requires a password of at least 6 characters. Expected from request validation: HTTP 400 with a password field error; no user should be created. Run only against the local training API."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Transfers (local demo only)",
+      "item": [
+        {
+          "name": "Send ₹1 to Priya — reuse same key to retry",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{jwtToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{transferKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"priya@ledgerpay.in\",\n  \"amount\": 1.00,\n  \"description\": \"QA manual idempotency check\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transfers"]
+            },
+            "description": "Local demo only. First record Aarav's exact balance. Send once; only after a successful response, click Send again without changing the body or Idempotency-Key. A safe retry returns the same transfer reference and must not move money again. Current controller code returns 201 for successful calls, including a replay; README describes replay as 200, so record the observed status and keep the mismatch open."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Wallet (requires login)",
+      "item": [
+        {
+          "name": "Get my wallet",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{jwtToken}}", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/wallet",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "wallet"]
+            },
+            "description": "After login, set the collection variable jwtToken to the token value only (without the word Bearer). Keep the token private and clear it before sharing/exporting the collection."
+          },
+          "response": []
+        },
+        {
+          "name": "Get my wallet — no token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/wallet",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "wallet"]
+            },
+            "description": "Negative authorization check. Expected: HTTP 401 because wallet routes require authentication. Do not send a bearer token with this request."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "demoEmail", "value": "aarav@ledgerpay.in", "type": "string" },
+    { "key": "demoPassword", "value": "", "type": "string" },
+    { "key": "jwtToken", "value": "", "type": "string" },
+    { "key": "transferKey", "value": "qa-aarav-priya-20261218-01", "type": "string" }
+  ]
+}
