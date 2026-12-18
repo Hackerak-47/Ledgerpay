@@ -26,6 +26,7 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('ledgerpay_token');
       localStorage.removeItem('ledgerpay_user');
+      localStorage.removeItem('ledgerpay_wallet_id');
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

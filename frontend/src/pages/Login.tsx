@@ -25,16 +25,19 @@ export const Login: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === 'register' && name.trim().length < 2) {
-      setError('Please enter your full name (at least 2 characters).');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (mode === 'register' && (trimmedName.length < 2 || trimmedName.length > 100)) {
+      setError('Please enter your full name (2 to 100 characters).');
       return;
     }
-    if (!email || !password) {
+    if (!trimmedEmail || !password) {
       setError('Please provide both email and password.');
       return;
     }
-    if (mode === 'register' && password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (mode === 'register' && (password.length < 6 || password.length > 64)) {
+      setError('Password must be between 6 and 64 characters.');
       return;
     }
 
@@ -43,17 +46,29 @@ export const Login: React.FC = () => {
 
     try {
       if (mode === 'register') {
-        await register(name.trim(), email, password);
+        await register(trimmedName, trimmedEmail, password);
       } else {
-        await login(email, password);
+        await login(trimmedEmail, password);
       }
       navigate('/dashboard');
     } catch (err: any) {
-      const message =
-        err.response?.data?.message ||
-        (mode === 'register'
-          ? 'Registration failed. Please check your details.'
-          : 'Authentication failed. Please check your credentials.');
+      const data = err.response?.data;
+      const fieldErrors = data?.fieldErrors as Record<string, string> | undefined;
+      const firstFieldError = fieldErrors ? Object.values(fieldErrors)[0] : undefined;
+
+      let message: string;
+      if (firstFieldError) {
+        message = firstFieldError;
+      } else if (data?.message === 'Bad credentials') {
+        message = 'Invalid email or password.';
+      } else if (data?.message) {
+        message = data.message;
+      } else {
+        message =
+          mode === 'register'
+            ? 'Registration failed. Please check your details.'
+            : 'Authentication failed. Please check your credentials.';
+      }
       setError(message);
     } finally {
       setIsLoading(false);
