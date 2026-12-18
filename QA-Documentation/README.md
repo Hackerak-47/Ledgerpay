@@ -15,5 +15,6 @@ This portfolio documents functional testing of the wallet and payment applicatio
 | Final summary | [Summary](final-summary.md) |
 | PostgreSQL checks | [Read-only SQL](postgres-checks.sql) |
 | Postman | [Functional collection](LedgerPay%20Functional%20QA.postman_collection.json) |
+| Study guide | [Learning guide](learning-guide.md) |
 
 The Render URL supplied by the owner is treated as production. No requests were sent there during this portfolio review. Use disposable local data for write tests.
